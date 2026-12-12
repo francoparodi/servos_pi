@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Servo{% endblock %}
+
+{% block content %}
+<form method="post" action="{{ url_for('views.set_angle') }}">
+  <input id="angle" type="hidden" name="angle" value="{{ angle }}">
+  <div id="slider" class="my-5"
+       data-min="{{ min_angle }}" data-max="{{ max_angle }}" data-step="{{ step }}"
+       aria-label="Servo angle"></div>
+  <button type="submit" class="btn btn-primary">Move</button>
+  <span class="ms-3 text-body-secondary">Current angle: {{ angle | round | int }}&deg;</span>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/slider.js') }}"></script>
+{% endblock %}
