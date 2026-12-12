@@ -1,47 +1,83 @@
-# Servos_pi
-Sample flask webapp running on [Raspberry Pi](https://www.raspberrypi.org/) to show
-a way to use a slider to control a servo motor (Micro Servo SG90)
+# Servos Pi
 
-## Getting Started
+[![CI](https://github.com/francoparodi/servos_pi/actions/workflows/ci.yml/badge.svg)](https://github.com/francoparodi/servos_pi/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-### Prerequisites
-Micro Servo SG90 connected to Raspberry Pi
+A Flask web application running on a [Raspberry Pi](https://www.raspberrypi.com/)
+that positions a micro servo (SG90) from a slider in the browser.
 
-![Schema](docs/servos_pi_schema.png)
+## How it works
 
-### Installing
+The servo is driven with 50 Hz software PWM. The pulse width sets the angle:
+about 0.5 ms for 0° and 2.5 ms for 180°, i.e. a duty cycle between 2.5 % and
+12.5 %:
 
-From project root create virtual environment, activate it and install requirements:
-
-```sh
-~/Servos_pi$ python3 -m venv venv
-~/Servos_pi$ source venv/bin/activate
-~/Servos_pi$ pip install -r requirements.txt
+```
+duty_cycle = 2.5 + 10 × angle / 180
 ```
 
-## Running
+After each move the pulse is turned off: the servo holds its position and does
+not jitter while idle.
 
-__as app__
+- **`servos_pi/servo.py`** – `Servo` class (setup, move, cleanup) and the
+  angle → duty cycle conversion. Moves are serialized with a lock because
+  Flask may serve requests on several threads.
+- **`servos_pi/views.py`** – the slider page and `POST /angle`, which follows
+  the Post/Redirect/Get pattern and reports invalid input with a flash message.
+- **`servos_pi/hardware.py`** – imports `RPi.GPIO` when available and falls
+  back to an in-memory stub (`gpio_stub.py`) otherwise.
+
+## Hardware
+
+| SG90 wire        | Raspberry Pi            |
+| ---------------- | ----------------------- |
+| Brown (GND)      | GND (pin 6)             |
+| Red (+5 V)       | 5 V (pin 2)             |
+| Orange (signal)  | GPIO 17 (physical pin 11) |
+
+![Wiring diagram](docs/servos_pi_schema.png)
+
+The Fritzing source is in [`docs/servos_pi.fzz`](docs/servos_pi.fzz).
+
+## Getting started
+
+Requires Python 3.10 or later.
 
 ```sh
-export FLASK_APP=flaskr
-flask run
+git clone https://github.com/francoparodi/servos_pi.git
+cd servos_pi
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[pi]"      # on the Raspberry Pi
+# pip install -e ".[dev]"   # on a development machine (no GPIO needed)
+python wsgi.py              # http://raspberrypi.local:5000
 ```
 
-__as wsgi server__
+### Production
+
+Use a **single** worker: the servo is a physical resource owned by one process.
 
 ```sh
-gunicorn --worker-class eventlet -w 1 -b localhost:8080 wsgi
+SECRET_KEY=change-me gunicorn -w 1 --threads 4 -b 0.0.0.0:8080 wsgi:app
 ```
 
-## Deployment
+### Configuration
 
-As seen above, as any wsgi app.
+| Variable            | Default | Description                                       |
+| ------------------- | ------- | ------------------------------------------------- |
+| `SECRET_KEY`        | random  | Flask secret key (used by flash messages).        |
+| `SERVO_PIN`         | `11`    | Physical (BOARD) pin of the servo signal line.    |
+| `SERVO_SETTLE_TIME` | `0.5`   | Seconds the pulse is kept active on each move.    |
 
-## Authors 
+## Development
 
-Franco Parodi <franco.parodi@aol.com>
+```sh
+pip install -e ".[dev]"
+pre-commit install
+pytest --cov
+```
 
 ## License
 
-This project is licensed under the MIT License.
+Released under the [MIT License](LICENSE).

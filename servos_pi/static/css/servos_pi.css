@@ -1,0 +1,11 @@
+.logo {
+  height: 40px;
+}
+
+main {
+  max-width: 900px;
+}
+
+.noUi-connect {
+  background: var(--bs-primary);
+}
